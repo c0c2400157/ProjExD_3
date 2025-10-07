@@ -11,6 +11,37 @@ num_of_num = 5  # 爆弾の数
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
+class Explosion:
+    """
+    爆発エフェクトに関するクラス
+    """
+    def __init__(self, center: tuple[int, int]):
+        """
+        爆発画像Surfaceを生成し、座標と表示時間を設定
+        center: 爆発位置（爆弾の中心座標）
+        """
+        # explosion.gifとflip画像をリストに格納
+        img0 = pg.image.load("fig/explosion.gif")
+        img1 = pg.transform.flip(img0, True, False)
+        img2 = pg.transform.flip(img0, False, True)
+        self.imgs = [img0, img1, img2]
+        self.rct = self.imgs[0].get_rect()
+        self.rct.center = center
+        self.life = 20  # 爆発表示フレーム数（調整可）
+        self.frame = 0
+
+    def update(self, screen: pg.Surface):
+        """
+        爆発を描画し、表示時間を管理
+        """
+        if self.life > 0:
+            # lifeの偶奇で画像を切り替え（目がチラチラしない工夫）
+            img = self.imgs[self.frame % len(self.imgs)]
+            screen.blit(img, self.rct)
+            self.life -= 1
+            self.frame += 1
+
+
 def check_bound(obj_rct: pg.Rect) -> tuple[bool, bool]:
     """
     オブジェクトが画面内or画面外を判定し，真理値タプルを返す関数
@@ -151,7 +182,9 @@ def main():
     for _ in range(num_of_num):
         boms.append(Bomb((255, 0, 0), 10))
 
+
     beam = None  # ゲーム初期化時にはビームは存在しない
+    explosions = []  # 爆発エフェクト用リスト
     clock = pg.time.Clock()
     tmr = 0
     while True:
@@ -160,35 +193,45 @@ def main():
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 # スペースキー押下でBeamクラスのインスタンス生成
-                beam = Beam(bird)            
+                beam = Beam(bird)  
         screen.blit(bg_img, [0, 0])
-        
+
+        # ゲームオーバー判定
         for bom in boms:
-            if bird.rct.colliderect(bomb.rct):
-            # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
+            if bird.rct.colliderect(bom.rct):
                 bird.change_img(8, screen)
-                fonto=pg.font.Font(None, 80)
-                txt=fonto.render("Game Over", True, (255, 0, 0))
+                fonto = pg.font.Font(None, 80)
+                txt = fonto.render("Game Over", True, (255, 0, 0))
                 screen.blit(txt, [WIDTH//2-150, HEIGHT//2])
                 pg.display.update()
                 time.sleep(1)
                 return
-            
-        for b,bomb in enumerate(boms):
-            if beam is not None:
+
+        # 爆弾とビームの衝突判定
+        new_explosions = []
+        for i, bomb in enumerate(boms):
+            if beam is not None and bomb is not None:
                 if beam.rct.colliderect(bomb.rct):
-            # ビームと爆弾の衝突判定
+                    # 爆発エフェクト生成
+                    explosions.append(Explosion(bomb.rct.center))
                     beam = None
-                    bomb = None
+                    boms[i] = None
                     bird.change_img(6, screen)
-            boms = [bomb for bomb in boms if bomb is not None]
+        # 爆弾リストからNoneを除去
+        boms = [bomb for bomb in boms if bomb is not None]
+
+        # 爆発リストからlife>0のみ残す
+        explosions = [exp for exp in explosions if exp.life > 0]
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
-        if beam is not None:  # ビームが存在する場合のみ，updateを呼び出す
+        if beam is not None:
             beam.update(screen)
-        for bomb in boms:  # 爆弾が存在する場合のみ，updateを呼び出す
+        for bomb in boms:
             bomb.update(screen)
+        # 爆発エフェクト描画
+        for exp in explosions:
+            exp.update(screen)
         pg.display.update()
         tmr += 1
         clock.tick(50)
