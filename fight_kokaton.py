@@ -10,7 +10,6 @@ HEIGHT = 650  # ゲームウィンドウの高さ
 num_of_num = 5  # 爆弾の数
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
-
 class Explosion:
     """
     爆発エフェクトに関するクラス
@@ -183,7 +182,7 @@ def main():
         boms.append(Bomb((255, 0, 0), 10))
 
 
-    beam = None  # ゲーム初期化時にはビームは存在しない
+    beams = []  # 複数ビーム用リスト
     explosions = []  # 爆発エフェクト用リスト
     clock = pg.time.Clock()
     tmr = 0
@@ -193,7 +192,7 @@ def main():
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 # スペースキー押下でBeamクラスのインスタンス生成
-                beam = Beam(bird)  
+                beams.append(Beam(bird))
         screen.blit(bg_img, [0, 0])
 
         # ゲームオーバー判定
@@ -207,25 +206,31 @@ def main():
                 time.sleep(1)
                 return
 
-        # 爆弾とビームの衝突判定
-        new_explosions = []
-        for i, bomb in enumerate(boms):
-            if beam is not None and bomb is not None:
-                if beam.rct.colliderect(bomb.rct):
-                    # 爆発エフェクト生成
-                    explosions.append(Explosion(bomb.rct.center))
-                    beam = None
-                    boms[i] = None
-                    bird.change_img(6, screen)
-        # 爆弾リストからNoneを除去
+        # 複数ビームと爆弾の衝突判定
+        for bi, beam in enumerate(beams):
+            if beam is not None:
+                for bo, bomb in enumerate(boms):
+                    if bomb is not None and beam.rct.colliderect(bomb.rct):
+                        explosions.append(Explosion(bomb.rct.center))
+                        beams[bi] = None
+                        boms[bo] = None
+                        bird.change_img(6, screen)
+        # 爆弾・ビームリストからNoneを除去
         boms = [bomb for bomb in boms if bomb is not None]
+        beams = [beam for beam in beams if beam is not None]
+
+        # ビームが画面外に出たら削除
+        for bi, beam in enumerate(beams):
+            if beam is not None and check_bound(beam.rct) != (True, True):
+                beams[bi] = None
+        beams = [beam for beam in beams if beam is not None]
 
         # 爆発リストからlife>0のみ残す
         explosions = [exp for exp in explosions if exp.life > 0]
 
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
-        if beam is not None:
+        for beam in beams:
             beam.update(screen)
         for bomb in boms:
             bomb.update(screen)
